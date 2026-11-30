@@ -1,4 +1,4 @@
-/// Query the availabile PKCS#11 mechanisms (cryptographic algorithms).
+//! Query the availabile PKCS#11 mechanisms (cryptographic algorithms).
 use cryptoki::{
     context::Pkcs11,
     mechanism::{MechanismInfo, MechanismType},

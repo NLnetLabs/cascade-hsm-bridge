@@ -22,6 +22,37 @@ This is a minor release to update the versions of `domain` and `kmip-protocol`
 used to take bug fixes and follow changes in how mTLS settings are passed to
 `domain-kmip` by the `fulltest` crate.
 
+### Bug fixes
+
+- Support InvalidValue returned by Thales DPoD when getting key attributes.
+  ([#90] by @ximon18)
+- FIX: Result Reason 'General Failure' causes parsing failure. ([#86] by
+  @ximon18)
+- FIX: Broken retry without CKA_KEY_GEN_MECHANISM. ([#96] by @ximon18)
+
+### Other changes
+
+- Log the reason a KMIP request failed. ([#91] by @ximon18)
+- Don't attempt actions that the PKCS#11 token reports it does not support.
+  ([#92] by @ximon18)
+- Log the underlying Cryptoki crate error too. ([#93] by @ximon18)
+- Use new NLnet Labs dependency releases from crates.io now that they have
+  been published. ([#86] by @ximon18)
+
+### Documentation
+
+- Border for docs code blocks. ([#85] by @AlexanderBand)
+- Make changelog release titles consistent. ([66894f5] by @ximon18)
+
+[#85]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/85
+[#86]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/86
+[#90]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/90
+[#91]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/91
+[#92]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/92
+[#93]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/93
+[#96]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/96
+[66894f5]: https://github.com/NLnetLabs/cascade-hsm-bridge/commit/66894f5a7c10ef76e6c63b0778dfe1eda1ad07b2
+
 
 ## 0.2.0-beta1
 

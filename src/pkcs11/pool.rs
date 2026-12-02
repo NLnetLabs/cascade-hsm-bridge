@@ -2,15 +2,13 @@
 // RwUser type, as we don't need the other user types, and because we always
 // respect CK_TOKEN_INFO ulMaxSessionCount.
 
-use std::collections::HashMap;
 use std::fmt::Display;
 use std::ops::Deref;
-use std::sync::{Arc, Mutex};
 use std::thread::available_parallelism;
 
 use cryptoki::context::{Function, Pkcs11};
 use cryptoki::error::RvError;
-use cryptoki::mechanism::{Mechanism, MechanismInfo, MechanismType};
+use cryptoki::mechanism::MechanismType;
 use cryptoki::session::{Session, SessionState, UserType};
 use cryptoki::slot::{Limit, Slot, SlotInfo, TokenInfo};
 use cryptoki::types::AuthPin;
@@ -19,6 +17,7 @@ use tracing::{debug, info, warn};
 
 use crate::client_request_handler::HandleCache;
 use crate::pkcs11::error::Error;
+use crate::pkcs11::mechanisms::AvailableMechanisms;
 
 pub type Pkcs11Connection = r2d2::PooledConnection<Pkcs11ConnectionManager>;
 
@@ -70,13 +69,15 @@ pub struct Pkcs11Pool {
     /// The PKCS#11 'slot' this pool holds connections for.
     slot: Slot,
 
+    // TODO: This application is async, why am I using the sync (r2d2) pool
+    // instead of the async (bb8) pool? Or alternatively don't use a pool at
+    // all but instead have a fixed number of request handling worker threads
+    // each with their own PKCS#11 session.
     pool: r2d2::Pool<Pkcs11ConnectionManager>,
 
-    token_info: Arc<TokenInfo>,
+    token_info: TokenInfo,
 
-    slot_info: Arc<SlotInfo>,
-
-    mechanisms: Arc<Mutex<HashMap<HashableMechanismType, MechanismInfo>>>,
+    slot_info: SlotInfo,
 }
 
 impl Pkcs11Pool {
@@ -103,34 +104,13 @@ impl Pkcs11Pool {
         Self::log_token_info_properties(&token_info);
 
         let slot_info = pkcs11.get_slot_info(slot)?;
-        let wanted_mechanisms = [
-            Mechanism::RsaPkcsKeyPairGen,
-            Mechanism::EccKeyPairGen,
-            Mechanism::EccEdwardsKeyPairGen,
-        ];
-        let mut found_mechanisms = HashMap::new();
 
-        for mechanism in wanted_mechanisms {
-            let mech_type = mechanism.mechanism_type();
-            if let Ok(mechanism_info) = pkcs11.get_mechanism_info(slot, mech_type) {
-                found_mechanisms.insert(mech_type.into(), mechanism_info);
-            }
-        }
-        Self::log_mechanisms(&found_mechanisms);
-
-        let token_info = Arc::new(token_info);
-        let slot_info = Arc::new(slot_info);
-        let mechanisms = Arc::new(Mutex::new(found_mechanisms));
+        let mechanisms = AvailableMechanisms::new(&pkcs11, slot);
+        Self::log_mechanisms(&mechanisms);
 
         // Create the PKCS#11 connection pool using the established limits.
         info!("Chosen PKCS#11 connection pool limits: min={min_pool_size}, max={max_pool_size}");
-        let manager = Pkcs11ConnectionManager::new(
-            pkcs11.clone(),
-            slot,
-            token_info.clone(),
-            slot_info.clone(),
-            mechanisms.clone(),
-        );
+        let manager = Pkcs11ConnectionManager::new(pkcs11.clone(), slot, mechanisms);
         let pool = r2d2::Builder::new()
             .max_size(max_pool_size)
             .min_idle(Some(min_pool_size))
@@ -144,18 +124,7 @@ impl Pkcs11Pool {
             pool,
             token_info,
             slot_info,
-            mechanisms,
         })
-    }
-
-    #[allow(unused)]
-    pub fn pkcs11(&self) -> Pkcs11 {
-        self.pkcs11.clone()
-    }
-
-    #[allow(unused)]
-    pub fn slot(&self) -> Slot {
-        self.slot
     }
 
     pub fn user_pin_final_try(&self) -> Result<bool, Error> {
@@ -168,11 +137,6 @@ impl Pkcs11Pool {
 
     pub fn slot_info(&self) -> &SlotInfo {
         &self.slot_info
-    }
-
-    #[allow(unused)]
-    pub fn mechanisms(&self) -> &Mutex<HashMap<HashableMechanismType, MechanismInfo>> {
-        &self.mechanisms
     }
 }
 
@@ -287,19 +251,13 @@ impl Pkcs11Pool {
         );
     }
 
-    fn log_mechanisms(mechanisms: &HashMap<HashableMechanismType, MechanismInfo>) {
-        let names = mechanisms
-            .keys()
-            .map(|&typ| (format!("{typ}"), typ))
-            .collect::<HashMap<String, HashableMechanismType>>();
+    fn log_mechanisms(mechanisms: &AvailableMechanisms) {
+        for mech_type in mechanisms.keys() {
+            let Some(mech_info) = mechanisms.get(mech_type) else {
+                continue;
+            };
 
-        let mut sorted_names = names.keys().map(ToOwned::to_owned).collect::<Vec<String>>();
-
-        sorted_names.sort_unstable();
-
-        for name in sorted_names {
-            let mech_typ = names.get(&name).unwrap();
-            let mech_info = mechanisms.get(mech_typ).unwrap();
+            let name = mech_type.to_string();
 
             let mut flags = vec![];
             if mech_info.hardware() {
@@ -370,47 +328,18 @@ pub struct Pkcs11ConnectionManager {
     /// The slot which connections to the HSM use.
     slot: Slot,
 
-    /// Information about the token to which this slot belongs.
-    token_info: Arc<TokenInfo>,
-
-    /// Information about the slot which this pool is for.
-    slot_info: Arc<SlotInfo>,
-
     // The set of algorithms (mechanisms in PKCS#11 speak) supported by this
     // "slot" as reported by the PKCS#11 C_GetMechanismList API.
-    mechanisms: Arc<Mutex<HashMap<HashableMechanismType, MechanismInfo>>>,
+    mechanisms: AvailableMechanisms,
 }
 
 impl Pkcs11ConnectionManager {
-    pub fn new(
-        pkcs11: Pkcs11,
-        slot: Slot,
-        token_info: Arc<TokenInfo>,
-        slot_info: Arc<SlotInfo>,
-        mechanisms: Arc<Mutex<HashMap<HashableMechanismType, MechanismInfo>>>,
-    ) -> Self {
+    pub fn new(pkcs11: Pkcs11, slot: Slot, mechanisms: AvailableMechanisms) -> Self {
         Self {
             pkcs11,
             slot,
-            token_info,
-            slot_info,
             mechanisms,
         }
-    }
-
-    #[allow(unused)]
-    pub fn token_info(&self) -> &TokenInfo {
-        &self.token_info
-    }
-
-    #[allow(unused)]
-    pub fn slot_info(&self) -> &SlotInfo {
-        &self.slot_info
-    }
-
-    #[allow(unused)]
-    pub fn mechanisms(&self) -> &Mutex<HashMap<HashableMechanismType, MechanismInfo>> {
-        &self.mechanisms
     }
 }
 
@@ -436,28 +365,15 @@ pub struct PoolConnection {
     /// From <https://docs.oasis-open.org/pkcs11/pkcs11-base/v2.40/os/pkcs11-base-v2.40-os.html#_Toc416959689>
     handle_cache: HandleCache,
 
-    /// The PKCS#11 slot this session relates to.
-    slot_info: Arc<SlotInfo>,
-
-    /// The PKCS#11 token this session relates to.
-    token_info: Arc<TokenInfo>,
-
     /// Cached information about the algorithms supported by this token.
-    mechanisms: Arc<Mutex<HashMap<HashableMechanismType, MechanismInfo>>>,
+    mechanisms: AvailableMechanisms,
 }
 
 impl PoolConnection {
-    pub fn new(
-        session: Session,
-        slot_info: Arc<SlotInfo>,
-        token_info: Arc<TokenInfo>,
-        mechanisms: Arc<Mutex<HashMap<HashableMechanismType, MechanismInfo>>>,
-    ) -> Self {
+    pub fn new(session: Session, mechanisms: AvailableMechanisms) -> Self {
         Self {
             session,
             handle_cache: HandleCache::new(100),
-            slot_info,
-            token_info,
             mechanisms,
         }
     }
@@ -483,17 +399,7 @@ impl PoolConnection {
         Ok(())
     }
 
-    #[allow(unused)]
-    pub fn slot_info(&self) -> &SlotInfo {
-        &self.slot_info
-    }
-
-    #[allow(unused)]
-    pub fn token_info(&self) -> &TokenInfo {
-        &self.token_info
-    }
-
-    pub fn mechanisms(&self) -> &Mutex<HashMap<HashableMechanismType, MechanismInfo>> {
+    pub fn mechanisms(&self) -> &AvailableMechanisms {
         &self.mechanisms
     }
 }
@@ -505,12 +411,7 @@ impl ManageConnection for Pkcs11ConnectionManager {
 
     fn connect(&self) -> Result<Self::Connection, Self::Error> {
         let session = self.pkcs11.open_rw_session(self.slot)?;
-        Ok(PoolConnection::new(
-            session,
-            self.slot_info.clone(),
-            self.token_info.clone(),
-            self.mechanisms.clone(),
-        ))
+        Ok(PoolConnection::new(session, self.mechanisms))
     }
 
     fn is_valid(&self, conn: &mut PoolConnection) -> Result<(), Self::Error> {

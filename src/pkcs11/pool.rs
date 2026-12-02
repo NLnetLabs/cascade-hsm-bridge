@@ -8,7 +8,6 @@ use std::thread::available_parallelism;
 
 use cryptoki::context::{Function, Pkcs11};
 use cryptoki::error::RvError;
-use cryptoki::mechanism::MechanismType;
 use cryptoki::session::{Session, SessionState, UserType};
 use cryptoki::slot::{Limit, Slot, SlotInfo, TokenInfo};
 use cryptoki::types::AuthPin;
@@ -22,42 +21,6 @@ use crate::pkcs11::mechanisms::AvailableMechanisms;
 pub type Pkcs11Connection = r2d2::PooledConnection<Pkcs11ConnectionManager>;
 
 const DEFAULT_CONCURRENCY: u32 = 8;
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct HashableMechanismType(MechanismType);
-
-impl HashableMechanismType {
-    #[allow(unused)]
-    pub fn new(mechanism_type: MechanismType) -> Self {
-        Self(mechanism_type)
-    }
-}
-
-impl std::hash::Hash for HashableMechanismType {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.0.hash(state);
-    }
-}
-
-impl std::ops::Deref for HashableMechanismType {
-    type Target = MechanismType;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl From<MechanismType> for HashableMechanismType {
-    fn from(value: MechanismType) -> Self {
-        Self(value)
-    }
-}
-
-impl std::fmt::Display for HashableMechanismType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
 
 #[derive(Clone)]
 pub struct Pkcs11Pool {

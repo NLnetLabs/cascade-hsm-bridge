@@ -25,6 +25,8 @@ TODO
 - FIX: Result Reason 'General Failure' causes parsing failure. ([#86] by
   @ximon18)
 - FIX: Broken retry without CKA_KEY_GEN_MECHANISM. ([#96] by @ximon18)
+- Detect Thales/SafeNet Luna and use alternate OID for Ed25519. ([#94] by
+  @ximon18)
 
 ### Other changes
 
@@ -46,6 +48,7 @@ TODO
 [#91]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/91
 [#92]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/92
 [#93]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/93
+[#94]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/94
 [#96]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/96
 [66894f5]: https://github.com/NLnetLabs/cascade-hsm-bridge/commit/66894f5a7c10ef76e6c63b0778dfe1eda1ad07b2
 

@@ -17,6 +17,7 @@ use tracing::{debug, info, warn};
 use crate::client_request_handler::HandleCache;
 use crate::pkcs11::error::Error;
 use crate::pkcs11::mechanisms::AvailableMechanisms;
+use crate::pkcs11::quirks::Quirks;
 
 pub type Pkcs11Connection = r2d2::PooledConnection<Pkcs11ConnectionManager>;
 
@@ -71,9 +72,12 @@ impl Pkcs11Pool {
         let mechanisms = AvailableMechanisms::new(&pkcs11, slot);
         Self::log_mechanisms(&mechanisms);
 
+        let quirks = Quirks::new(&token_info);
+
         // Create the PKCS#11 connection pool using the established limits.
         info!("Chosen PKCS#11 connection pool limits: min={min_pool_size}, max={max_pool_size}");
-        let manager = Pkcs11ConnectionManager::new(pkcs11.clone(), slot, mechanisms);
+        let manager = Pkcs11ConnectionManager::new(pkcs11.clone(), slot, mechanisms, quirks);
+
         let pool = r2d2::Builder::new()
             .max_size(max_pool_size)
             .min_idle(Some(min_pool_size))
@@ -291,17 +295,27 @@ pub struct Pkcs11ConnectionManager {
     /// The slot which connections to the HSM use.
     slot: Slot,
 
-    // The set of algorithms (mechanisms in PKCS#11 speak) supported by this
-    // "slot" as reported by the PKCS#11 C_GetMechanismList API.
+    /// The set of algorithms (mechanisms in PKCS#11 speak) supported by this
+    /// "slot" as reported by the PKCS#11 C_GetMechanismList API.
     mechanisms: AvailableMechanisms,
+
+    /// Work-arounds for any non-standard behaviour observed with the PKCS#11
+    /// token used by this connection.
+    quirks: Quirks,
 }
 
 impl Pkcs11ConnectionManager {
-    pub fn new(pkcs11: Pkcs11, slot: Slot, mechanisms: AvailableMechanisms) -> Self {
+    pub fn new(
+        pkcs11: Pkcs11,
+        slot: Slot,
+        mechanisms: AvailableMechanisms,
+        quirks: Quirks,
+    ) -> Self {
         Self {
             pkcs11,
             slot,
             mechanisms,
+            quirks,
         }
     }
 }
@@ -330,14 +344,17 @@ pub struct PoolConnection {
 
     /// Cached information about the algorithms supported by this token.
     mechanisms: AvailableMechanisms,
+
+    quirks: Quirks,
 }
 
 impl PoolConnection {
-    pub fn new(session: Session, mechanisms: AvailableMechanisms) -> Self {
+    pub fn new(session: Session, mechanisms: AvailableMechanisms, quirks: Quirks) -> Self {
         Self {
             session,
             handle_cache: HandleCache::new(100),
             mechanisms,
+            quirks,
         }
     }
 
@@ -365,6 +382,10 @@ impl PoolConnection {
     pub fn mechanisms(&self) -> &AvailableMechanisms {
         &self.mechanisms
     }
+
+    pub fn quirks(&self) -> &Quirks {
+        &self.quirks
+    }
 }
 
 impl ManageConnection for Pkcs11ConnectionManager {
@@ -374,7 +395,7 @@ impl ManageConnection for Pkcs11ConnectionManager {
 
     fn connect(&self) -> Result<Self::Connection, Self::Error> {
         let session = self.pkcs11.open_rw_session(self.slot)?;
-        Ok(PoolConnection::new(session, self.mechanisms))
+        Ok(PoolConnection::new(session, self.mechanisms, self.quirks))
     }
 
     fn is_valid(&self, conn: &mut PoolConnection) -> Result<(), Self::Error> {

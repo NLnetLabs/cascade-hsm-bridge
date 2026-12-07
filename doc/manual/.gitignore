@@ -1,2 +1,4 @@
-build/
-build/live
+build/doctrees/
+build/man/_static/
+build/html/
+build/live/

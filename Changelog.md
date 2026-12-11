@@ -40,6 +40,8 @@ TODO
 ### Documentation
 
 - Border for docs code blocks. ([#85] by @AlexanderBand)
+- Fix mistakes in the `daemon.identity` config focs. ([#101] by @ximon18)
+- Prevent CI man page check fail after release. ([#102] by @ximon18)
 - Make changelog release titles consistent. ([66894f5] by @ximon18)
 
 [#85]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/85
@@ -50,6 +52,8 @@ TODO
 [#93]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/93
 [#94]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/94
 [#96]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/96
+[#101]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/101
+[#102]: https://github.com/NLnetLabs/cascade-hsm-bridge/pull/102
 [66894f5]: https://github.com/NLnetLabs/cascade-hsm-bridge/commit/66894f5a7c10ef76e6c63b0778dfe1eda1ad07b2
 
 

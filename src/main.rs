@@ -13,7 +13,7 @@ use cryptoki::error::RvError;
 use daemonbase::error::{ExitError, Failed};
 use daemonbase::logging::{Facility, Logger, Target};
 use daemonbase::process::Process;
-use rcgen::{CertifiedKey, generate_simple_self_signed};
+use rcgen::PKCS_ECDSA_P256_SHA256;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio::net::TcpListener;
@@ -272,8 +272,19 @@ fn load_or_generate_server_identity_cert(
 
         None => {
             warn!("Generating self-signed server identity certificate");
-            let CertifiedKey { cert, signing_key } =
-                generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+
+            // We no longer use rcgen::generate_simple_self_signed() here as
+            // it uses rcgen::KeyPair::generate() which since rcgen v0.14.11
+            // generates a PKCS_ECDSA_P364_SHA384 certificate which causes the
+            // KMIP client code in kmip-protocol used by crates/fulltest to
+            // fail to connect due to a no shared signature scheme error, and
+            // thus may also prevent other clients connecting too.
+            let signing_key = rcgen::KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+            let cert = rcgen::CertificateParams::new(["localhost".to_string()])
+                .unwrap()
+                .self_signed(&signing_key)
+                .unwrap();
+
             let cert = cert.der().clone();
             let certs = vec![cert];
             let key = PrivateKeyDer::try_from(signing_key.serialize_der()).unwrap();

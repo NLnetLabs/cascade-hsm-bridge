@@ -180,11 +180,12 @@ process. This option is only supported if \fBdaemonize\fP is true.
 An identity (user and group) to assume after startup.
 .sp
 \fBcascade\-hsm\-bridge\fP will assume the specified identity after initialization.
-Note that this will fail if cascade\-hsm\-bridge is started without administrator
+Note that this will fail if \fBcascade\-hsm\-bridge\fP is started without administrator
 privileges.  This option is only supported if \fBdaemonize\fP is \fBtrue\fP\&.
 .sp
-The identity must be specified as \fB<user>:<group>\fP\&. Numeric IDs are also
-supported.
+The identity can be specified as \fB<user>:<group>\fP or just \fB<user>\fP; in the
+latter case, the identically named group will be used.  Numeric IDs are not
+supported; only names can be used.
 .sp
 \fBNOTE:\fP
 .INDENT 7.0

@@ -122,11 +122,12 @@ The ``[daemon]`` section.
    An identity (user and group) to assume after startup.
 
    **cascade-hsm-bridge** will assume the specified identity after initialization.
-   Note that this will fail if cascade-hsm-bridge is started without administrator
+   Note that this will fail if **cascade-hsm-bridge** is started without administrator
    privileges.  This option is only supported if ``daemonize`` is ``true``.
 
-   The identity must be specified as ``<user>:<group>``. Numeric IDs are also
-   supported.
+   The identity can be specified as ``<user>:<group>`` or just ``<user>``; in the
+   latter case, the identically named group will be used.  Numeric IDs are not
+   supported; only names can be used.
 
    .. NOTE:: When using systemd, you should rely on its 'User=' and 'Group='
        options instead.  See <https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#User=>.

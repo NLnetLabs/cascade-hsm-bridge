@@ -163,7 +163,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cascade-hsm-bridge"
-version = "0.2.0-beta3"
+version = "0.2.0-beta4-dev"
 dependencies = [
  "bcder",
  "cascade-hsm-bridge-cfg",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "cascade-hsm-bridge-cfg"
-version = "0.2.0-beta3"
+version = "0.2.0-beta4-dev"
 dependencies = [
  "clap",
  "daemonbase",
@@ -539,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "fulltest"
-version = "0.2.0-beta3"
+version = "0.2.0-beta4-dev"
 dependencies = [
  "command-fds",
  "domain-kmip",
